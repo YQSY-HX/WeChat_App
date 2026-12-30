@@ -1,0 +1,40 @@
+{
+  "pages": [
+    "pages/shop/index",
+    "pages/cart/index",
+    "pages/orders/index",
+    "pages/detail/index",
+    "pages/admin/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "楼下小店",
+    "navigationBarBackgroundColor": "#f6f7f2",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f6f7f2"
+  },
+  "tabBar": {
+    "color": "#64685f",
+    "selectedColor": "#215b3d",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/shop/index",
+        "text": "逛小店",
+        "iconPath": "assets/tab-store.png",
+        "selectedIconPath": "assets/tab-store-active.png"
+      },
+      {
+        "pagePath": "pages/cart/index",
+        "text": "购物车",
+        "iconPath": "assets/tab-bag.png",
+        "selectedIconPath": "assets/tab-bag-active.png"
+      },
+      {
+        "pagePath": "pages/orders/index",
+        "text": "我的订单",
+        "iconPath": "assets/tab-orders.png",
+        "selectedIconPath": "assets/tab-orders-active.png"
+      }
+    ]
+  }
+}

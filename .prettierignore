@@ -1,0 +1,6 @@
+.qa/
+node_modules/
+server/data/
+project.private.config.json
+project.config.json
+data/

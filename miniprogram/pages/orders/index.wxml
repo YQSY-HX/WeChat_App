@@ -1,0 +1,76 @@
+<view class="page orders-page">
+  <view wx:if="{{offline}}" class="notice">网络已断开，当前显示上次数据。联网后自动核对。</view>
+  <button wx:if="{{progressNotice}}" class="progress-link" bindtap="openProgress">
+    <text>尾号 {{progressNotice.shortId}} · {{progressNotice.title}}</text>
+    <text>{{progressNotice.more ? '另有 ' + progressNotice.more + ' 笔更新' : '查看订单'}} ›</text>
+  </button>
+  <view wx:if="{{progressError && !offline}}" class="muted">
+    配送进度暂未同步，请到“我的订单”核对。
+  </view>
+  <button wx:if="{{count || taskError}}" class="watch-link" bindtap="openWorkbench">
+    {{taskError ? '待办刷新失败，返回工作台核对' : urgentCount ? '有订单即将超时，立即处理' : '有 '
+    + count + ' 笔待接订单，打开工作台'}} ›
+  </button>
+  <view class="page-heading">
+    <view class="eyebrow">FROM OUR STORE TO YOUR DOOR</view>
+    <view class="title">每一单，都放在心上</view>
+    <view class="muted">查看配送进度，也随时找得到小店。</view>
+  </view>
+  <view class="dev-note">体验模式 · 货到当面付款，无需线上支付</view>
+  <view class="order-filters">
+    <button class="{{filter === 'all' ? 'selected' : ''}}" data-filter="all" bindtap="filter">
+      全部订单
+    </button>
+    <button class="{{filter === 'active' ? 'selected' : ''}}" data-filter="active" bindtap="filter">
+      进行中
+      <text wx:if="{{activeCount}}" class="filter-count">{{activeCount}}</text>
+    </button>
+    <button class="{{filter === 'closed' ? 'selected' : ''}}" data-filter="closed" bindtap="filter">
+      已结束
+    </button>
+  </view>
+  <view wx:if="{{error}}" class="notice">
+    {{error}}
+    <button wx:if="{{expired}}" class="secondary" bindtap="newIdentity">核对后新建测试身份</button>
+    <button wx:else class="secondary" bindtap="load">重新加载</button>
+  </view>
+  <button wx:if="{{progressRefresh}}" class="secondary" bindtap="load">
+    订单状态有变化，刷新列表
+  </button>
+  <view wx:if="{{loading}}" class="empty">正在查看订单…</view>
+  <view wx:if="{{!orders.length && !loading && !error}}" class="panel empty">
+    <view class="empty-symbol">⌑</view>
+    <view class="empty-title">
+      {{filter !== 'all' ? '这里暂时没有订单' : '第一袋好物，等你挑选'}}
+    </view>
+    <view>楼下小店，把日常所需送到你身边。</view>
+    <button class="text-button" bindtap="shop">去小店逛逛 →</button>
+  </view>
+  <view class="panel order-card" wx:for="{{orders}}" wx:key="id">
+    <view class="order-top">
+      <text class="order-id">小店订单 · {{item.shortId}}</text>
+      <text class="order-status {{item.active ? 'status-active' : ''}}">{{item.statusLabel}}</text>
+    </view>
+    <view class="order-delivery">{{item.deliveryLabel}}</view>
+    <view class="muted">{{item.collectionLabel}}</view>
+    <view class="order-address">{{item.address.building}} · {{item.address.room}}</view>
+    <view class="order-goods">{{item.summary}}</view>
+    <view wx:if="{{item.cancelRequested}}" class="notice">取消申请处理中</view>
+    <view wx:for="{{item.refunds}}" wx:for-item="refund" wx:key="id" class="refund-line">
+      {{refund.label}} ¥{{refund.displayAmount}}
+    </view>
+    <view class="order-bottom">
+      <view>
+        <view class="small-time">{{item.createdLabel}}</view>
+        <view class="order-total">
+          <text>{{item.balanceLabel}}</text>
+          <text class="price">¥{{item.balanceDisplay}}</text>
+        </view>
+      </view>
+      <button class="detail-button" data-id="{{item.id}}" bindtap="open">查看详情 →</button>
+    </view>
+  </view>
+  <button class="secondary" wx:if="{{next}}" bindtap="more" disabled="{{loading}}">
+    加载更早订单
+  </button>
+</view>

@@ -1,0 +1,313 @@
+<view class="page">
+  <view wx:if="{{offline}}" class="notice">网络已断开，当前显示上次数据。联网后自动核对。</view>
+  <button wx:if="{{progressNotice}}" class="progress-link" bindtap="openProgress">
+    <text>尾号 {{progressNotice.shortId}} · {{progressNotice.title}}</text>
+    <text>{{progressNotice.more ? '另有 ' + progressNotice.more + ' 笔更新' : '查看订单'}} ›</text>
+  </button>
+  <view wx:if="{{progressError && !offline}}" class="muted">
+    配送进度暂未同步，请到“我的订单”核对。
+  </view>
+  <view class="title">订单详情</view>
+  <view class="notice">体验版 · 货到当面付款，系统仅记录收退款结果</view>
+  <view wx:if="{{error}}" class="notice">
+    {{error}}
+    <button bindtap="load">重试</button>
+  </view>
+  <button wx:if="{{count || taskError}}" class="watch-link" bindtap="openWorkbench">
+    {{taskError ? '待办刷新失败，返回工作台核对' : urgentCount ? '有订单即将超时，立即处理' : '有 '
+    + count + ' 笔待接订单，打开工作台'}} ›
+  </button>
+  <view wx:if="{{loading}}">正在加载…</view>
+  <view wx:if="{{pending}}" class="notice">
+    上次缺货或退款操作的结果尚未确认，请先核对，请勿重复处理。
+    <button class="secondary" loading="{{loading}}" disabled="{{busy || loading}}" bindtap="load">
+      核对操作结果
+    </button>
+  </view>
+  <view wx:if="{{resultNote}}" class="notice">{{resultNote}}</view>
+  <block wx:if="{{order}}">
+    <view class="panel">
+      <view class="tag">{{order.statusLabel}}</view>
+      <view wx:if="{{!owner && steps.length}}" class="journey">
+        <view
+          wx:for="{{steps}}"
+          wx:key="name"
+          class="stage {{item.done ? 'reached' : ''}} {{item.current ? 'current' : ''}}"
+        >
+          <view class="stage-dot"></view>
+          <text>{{item.name}}</text>
+        </view>
+      </view>
+      <view wx:if="{{!owner && arrived}}" class="arrival">
+        {{arrived}} 已送达 · {{order.collectionLabel}}
+      </view>
+      <view class="section">{{order.deliveryLabel}}</view>
+      <view wx:if="{{order.deadlineLabel}}">接单剩余 {{order.deadlineLabel}}</view>
+      <view wx:if="{{order.overdue}}" class="notice">已超过预计送达时间，请联系沟通</view>
+      <view>{{order.address.name}} · {{order.address.phone}}</view>
+      <view>{{order.address.building}} {{order.address.room}}</view>
+      <view class="muted">
+        {{order.leaveAtDoor ? '已授权放置：' + order.leaveNote : '当面交付，未授权放门口'}}
+      </view>
+      <view class="muted">
+        {{order.missing === 'contact_first' ? '缺货必须先电话联系' : '缺货减免，其余照送'}}
+      </view>
+      <view wx:if="{{!owner && subscription.template && steps.length && !arrived}}" class="notice">
+        <view wx:if="{{subscription.trial}}">
+          送达提醒授权联调 · 仅测试授权流程，不发送微信消息
+        </view>
+        <view wx:else>订单送达时，可通过微信接收一次提醒。请以订单进度为准。</view>
+        <view wx:if="{{subscription.recorded}}">
+          {{subscription.trial ? '已记录此次授权选择' : '已登记本单送达提醒'}}
+        </view>
+        <button
+          wx:else
+          class="secondary"
+          bindtap="subscribe"
+          loading="{{subscribing}}"
+          disabled="{{offline || subscribing || busy || loading}}"
+        >
+          {{subscription.trial ? '测试订阅送达提醒' : '订阅送达提醒'}}
+        </button>
+        <view wx:if="{{subscribeNote && !subscription.recorded}}">{{subscribeNote}}</view>
+      </view>
+      <button class="secondary" bindtap="contact">{{owner ? '联系顾客' : '联系门店'}}</button>
+    </view>
+    <view class="panel">
+      <view wx:for="{{order.lines}}" wx:key="productId">
+        <view class="row">
+          <text>{{item.name}} × {{item.quantity}}</text>
+          <text>¥{{item.amount}}</text>
+        </view>
+        <view class="muted">{{item.spec}}</view>
+        <view wx:if="{{item.returnedQuantity}}" class="muted">
+          缺货减免 {{item.returnedQuantity}}件
+        </view>
+        <view wx:if="{{item.replacement}}" class="muted">
+          电话同意替换为：{{item.replacement.name}} {{item.replacement.spec}} ·
+          {{item.replacement.note}}
+        </view>
+        <view
+          wx:if="{{owner && !pending && !order.legacy && item.remaining > 0 && (order.status === 'accepted' || order.status === 'picking') && !item.replacement}}"
+          class="row"
+        >
+          <button
+            class="secondary"
+            data-id="{{item.productId}}"
+            bindtap="missing"
+            disabled="{{busy}}"
+          >
+            缺货减免
+          </button>
+          <button
+            wx:if="{{!item.returnedQuantity}}"
+            class="secondary"
+            data-id="{{item.productId}}"
+            bindtap="replace"
+            disabled="{{busy}}"
+          >
+            电话同意替换
+          </button>
+        </view>
+        <view class="divider" />
+      </view>
+      <view class="row">
+        <text>商品合计 · 配送免费</text>
+        <text class="price">¥{{order.amount}}</text>
+      </view>
+    </view>
+    <view class="panel" wx:if="{{order.refunds.length}}">
+      <view class="section">退款记录</view>
+      <view wx:for="{{order.refunds}}" wx:key="id">
+        <view>{{item.label}} · ¥{{item.displayAmount}}</view>
+        <view class="muted">{{item.reason}}</view>
+      </view>
+    </view>
+    <view class="panel" wx:if="{{order.aftersales.length}}">
+      <view class="section">售后记录</view>
+      <view wx:for="{{order.aftersales}}" wx:key="id">
+        <view>{{item.reason}}</view>
+        <view class="muted">{{item.status === 'pending' ? '待门店处理' : item.note}}</view>
+        <button
+          wx:if="{{item.photos.length}}"
+          class="secondary"
+          data-id="{{item.id}}"
+          bindtap="viewPhotos"
+        >
+          查看售后照片
+        </button>
+        <button
+          wx:if="{{owner && !pending && !order.legacy && item.status === 'pending'}}"
+          class="secondary"
+          data-id="{{item.id}}"
+          bindtap="resolve"
+        >
+          记录处理结果
+        </button>
+      </view>
+    </view>
+    <view wx:for="{{order.modifications}}" wx:key="at" class="notice">
+      门店电话确认修改：{{item.note}}
+    </view>
+    <view wx:for="{{order.deliveryFailures}}" wx:key="at" class="notice">
+      未能交付 · {{item.reason}}
+    </view>
+    <view wx:if="{{order.status === 'delivery_failed'}}" class="notice">
+      未收款，等待门店联系改约或退回核验。
+    </view>
+    <view wx:if="{{order.closeReason}}" class="muted">关闭原因：{{order.closeReason}}</view>
+    <view wx:if="{{order.cancelResolution}}" class="muted">
+      取消处理：{{order.cancelResolution}}
+    </view>
+    <view wx:if="{{order.cancelRequested}}" class="notice">顾客申请取消，等待门店处理</view>
+    <view class="panel">
+      <view class="section">{{order.collectionLabel}}</view>
+      <block wx:if="{{!order.legacy}}">
+        <view class="row">
+          <text>{{owner ? '待收' : '待付'}}</text>
+          <text class="price">¥{{order.dueDisplay}}</text>
+        </view>
+        <view class="muted">
+          原单 ¥{{order.originalDisplay}} · 已收 ¥{{order.collectedDisplay}}
+        </view>
+        <view class="muted">已退 ¥{{order.refundedDisplay}} · 净收 ¥{{order.netDisplay}}</view>
+      </block>
+    </view>
+    <block wx:if="{{!order.legacy && !pending}}">
+      <block wx:if="{{!owner}}">
+        <button
+          wx:if="{{order.status !== 'cancelled' && order.status !== 'delivered' && !order.cancelRequested}}"
+          class="secondary"
+          data-action="cancel"
+          bindtap="action"
+          disabled="{{busy}}"
+        >
+          {{order.status === 'awaiting_payment' || order.status === 'awaiting_acceptance' ?
+          '取消订单' : '申请取消订单'}}
+        </button>
+        <button
+          wx:if="{{order.status === 'delivered'}}"
+          class="primary"
+          bindtap="aftersale"
+          disabled="{{busy}}"
+        >
+          申请售后
+        </button>
+      </block>
+      <block wx:else>
+        <button
+          wx:if="{{order.status === 'awaiting_acceptance'}}"
+          class="primary"
+          data-action="accept"
+          bindtap="action"
+          disabled="{{busy}}"
+        >
+          确认接单
+        </button>
+        <button
+          wx:if="{{order.status === 'awaiting_acceptance'}}"
+          class="secondary"
+          data-action="reject"
+          bindtap="action"
+          disabled="{{busy}}"
+        >
+          无法履约，拒单取消
+        </button>
+        <button
+          wx:if="{{order.status === 'accepted'}}"
+          class="primary"
+          data-action="pick"
+          bindtap="action"
+          disabled="{{busy}}"
+        >
+          开始拣货
+        </button>
+        <button
+          wx:if="{{order.status === 'picking'}}"
+          class="primary"
+          data-action="dispatch"
+          bindtap="action"
+          disabled="{{busy}}"
+        >
+          开始配送
+        </button>
+        <button
+          wx:if="{{order.status === 'awaiting_acceptance' || order.status === 'accepted' || order.status === 'picking'}}"
+          class="secondary"
+          bindtap="modify"
+          disabled="{{busy}}"
+        >
+          电话确认后修改地址 / 时间
+        </button>
+        <button
+          wx:if="{{order.status === 'delivering' && !order.cancelRequested}}"
+          class="primary"
+          bindtap="deliver"
+          disabled="{{busy}}"
+        >
+          确认当面送达
+        </button>
+
+        <button
+          class="secondary"
+          disabled="{{busy}}"
+          wx:if="{{order.status === 'delivering'}}"
+          bindtap="failDelivery"
+        >
+          未能交付，记录原因
+        </button>
+        <button
+          class="secondary"
+          disabled="{{busy}}"
+          wx:if="{{(order.deliveryFailures && order.deliveryFailures.length) && (order.status === 'accepted' || order.status === 'picking')}}"
+          bindtap="endRedelivery"
+        >
+          终止改约，转为待退回
+        </button>
+        <block wx:if="{{order.status === 'delivery_failed'}}">
+          <button
+            wx:if="{{!order.cancelRequested}}"
+            class="primary"
+            disabled="{{busy}}"
+            bindtap="reschedule"
+          >
+            电话确认后重新预约
+          </button>
+          <button class="secondary" disabled="{{busy}}" bindtap="returnGoods">
+            已退回门店，核对可售数量
+          </button>
+        </block>
+        <button
+          wx:if="{{order.status === 'delivered' && order.collectionStatus !== 'collected'}}"
+          class="primary"
+          bindtap="collect"
+          disabled="{{busy}}"
+        >
+          登记已收款 ¥{{order.amount}}
+        </button>
+        <view wx:if="{{order.cancelRequested}}">
+          <view
+            wx:if="{{order.status === 'delivering' || (order.deliveryFailures && order.deliveryFailures.length)}}"
+            class="muted"
+          >
+            同意取消时，请先记录未能交付或终止改约，带回商品后核对可售数量。
+          </view>
+          <button
+            class="secondary"
+            wx:if="{{!(order.deliveryFailures && order.deliveryFailures.length) && order.status !== 'delivering'}}"
+            data-action="approve_cancel"
+            bindtap="action"
+            disabled="{{busy}}"
+          >
+            同意取消
+          </button>
+          <button class="secondary" bindtap="deny" disabled="{{busy}}">联系后记录不同意原因</button>
+        </view>
+        <button wx:if="{{order.canRefund}}" class="secondary" bindtap="refund" disabled="{{busy}}">
+          登记线下退款
+        </button>
+      </block>
+    </block>
+    <view class="muted">订单号 {{order.id}}</view>
+  </block>
+</view>

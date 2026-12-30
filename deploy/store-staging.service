@@ -1,0 +1,26 @@
+[Unit]
+Description=Neighborhood store staging
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=store
+Group=store
+WorkingDirectory=/opt/store
+EnvironmentFile=/etc/store/staging.env
+ExecStartPre=/usr/bin/node scripts/staging.js check
+ExecStart=/usr/bin/node server/index.js --staging
+Restart=on-failure
+RestartSec=5
+StateDirectory=store
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/store
+TimeoutStopSec=35
+
+[Install]
+WantedBy=multi-user.target

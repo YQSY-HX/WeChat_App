@@ -1,0 +1,68 @@
+.admin-tabs {
+  display: flex;
+  gap: 8rpx;
+  margin: 20rpx 0;
+}
+.admin-tabs button {
+  flex: 1;
+  padding: 0;
+  font-size: 26rpx;
+  color: #215b3d;
+  background: #e9eddf;
+  min-height: 88rpx;
+}
+.admin-tabs .selected {
+  background: #215b3d;
+  color: white;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  background: #f5f5ef;
+  padding: 24rpx;
+  min-height: 120rpx;
+  border-radius: 10rpx;
+}
+.admin-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #f6f7f2;
+  padding: 12rpx 0;
+}
+.admin-tabs button {
+  border-radius: 14rpx;
+  line-height: 88rpx;
+}
+.panel .section {
+  letter-spacing: -0.5rpx;
+}
+.panel textarea {
+  border: 1rpx solid #e3e9dd;
+}
+.panel input {
+  border: 1rpx solid transparent;
+}
+.duty-strip {
+  display: flex;
+  justify-content: space-between;
+  font-size: 24rpx;
+  color: var(--muted);
+  padding: 0 8rpx;
+}
+.missed,
+.urgent-card .section {
+  color: #aa371e;
+  font-weight: 700;
+}
+.urgent-call {
+  background: #a3351c;
+  color: white;
+  font-size: 26rpx;
+  margin: 18rpx 0;
+  border-radius: 18rpx;
+}
+.urgent-card {
+  border: 2rpx solid #d86741;
+  background: #fffaf6;
+}

@@ -1,0 +1,5 @@
+store.example.com {
+    @blocked path /api/dev/* /api/admin/refunds/*/dev-result
+    respond @blocked 404
+    reverse_proxy 127.0.0.1:8787
+}

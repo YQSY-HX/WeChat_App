@@ -1,0 +1,346 @@
+<view class="page">
+  <view wx:if="{{offline}}" class="notice">网络已断开，当前显示上次数据。联网后自动核对。</view>
+  <view class="eyebrow">看店、接单、送到家</view>
+  <view class="title">门店工作台</view>
+  <view class="notice">{{wechat ? '微信联调' : '本地开发联调'}} · 请勿用于正式营业</view>
+  <view wx:if="{{error}}" class="notice">
+    {{error}}
+    <button bindtap="load">重试</button>
+  </view>
+  <view wx:if="{{!logged}}" class="panel">
+    <view class="section">店主登录</view>
+    <view wx:if="{{wechat}}" class="muted">请使用已获授权的微信账号登录。</view>
+    <view wx:else class="muted">请输入本地服务配置的店主开发口令。</view>
+    <input wx:if="{{!wechat}}" password value="{{key}}" bindinput="key" aria-label="店主开发口令" />
+    <button class="primary" bindtap="login" disabled="{{busy}}" loading="{{busy}}">
+      {{wechat ? '微信登录工作台' : '进入工作台'}}
+    </button>
+    <button wx:if="{{wechat}}" class="secondary" bindtap="account" disabled="{{busy}}">
+      查看我的店主授权编号
+    </button>
+    <view wx:if="{{accountId}}" class="muted">
+      长按复制本人的编号，仅供门店负责人在服务器配置名单。获取编号不会开通权限。
+      <view style="word-break: break-all"><text user-select="true">{{accountId}}</text></view>
+    </view>
+  </view>
+  <block wx:else>
+    <view class="panel row">
+      <view>
+        <view class="section">{{count}}笔待接单</view>
+        <view class="muted">即时容量已占用 {{load}} 笔</view>
+      </view>
+      <button class="secondary" bindtap="load" disabled="{{busy || loading}}">刷新</button>
+    </view>
+    <view wx:if="{{ops}}" class="panel">
+      <view class="section">体验版运行状态</view>
+      <view class="{{ops.backup.ok ? 'muted' : 'notice'}}">{{ops.backup.label}}</view>
+      <view wx:if="{{ops.noticeEnabled}}" class="muted">
+        送达提醒待处理 {{ops.notices.pending}} 笔 · 近 24 小时微信受理 {{ops.notices.sent}} 笔
+      </view>
+      <view wx:else class="muted">微信送达提醒未开启</view>
+      <view wx:if="{{ops.notices.failed || ops.notices.unknown}}" class="notice">
+        近 24 小时提醒失败 {{ops.notices.failed}} 笔，结果待核对 {{ops.notices.unknown}} 笔
+      </view>
+    </view>
+    <view class="duty-strip">
+      <text wx:if="{{dutyEnabled}}">
+        {{taskError || offline || !dutyCount ? '值守未确认' : dutyCount + ' 个店主端值守中'}}
+      </text>
+      <text wx:else>未开启离线保护</text>
+      <text class="{{missed ? 'missed' : ''}}">今日超时未接 {{missed}} 单</text>
+    </view>
+    <button wx:if="{{urgentCount}}" class="urgent-call" data-tab="orders" bindtap="tab">
+      {{urgentCount}} 笔待接订单将在 1 分钟内取消 · 立即查看
+    </button>
+    <view class="panel row">
+      <view>
+        <view class="tag">
+          {{!liveSettings.enabled ? '已关闭接单' : liveSettings.pause === 'all' ? '全部接单已暂停' :
+          liveSettings.pause === 'immediate' ? '即时接单已暂停' : '接单开关已开启'}}
+        </view>
+        <view wx:if="{{liveSettings.enabled && liveSettings.pause !== 'all'}}" class="muted">
+          暂停即时不影响预约和已有订单
+        </view>
+      </view>
+      <button
+        wx:if="{{liveSettings.enabled && liveSettings.pause !== 'all'}}"
+        class="secondary"
+        disabled="{{busy || loading}}"
+        data-pause="{{liveSettings.pause}}"
+        bindtap="toggleImmediate"
+      >
+        {{liveSettings.pause === 'immediate' ? '恢复即时接单' : '暂停即时接单'}}
+      </button>
+    </view>
+    <view wx:if="{{conflict}}" class="notice">
+      门店设置已在其他设备更新，当前草稿未保存。请核对后重新载入。
+      <button class="secondary" bindtap="discardDraft" disabled="{{busy}}">
+        放弃草稿，载入最新设置
+      </button>
+    </view>
+    <view class="notice" wx:if="{{taskError}}">
+      待办刷新失败，请核对接单状态。{{taskError}}
+      <button class="secondary" bindtap="load">重新连接</button>
+    </view>
+    <view
+      class="muted"
+      wx:if="{{watchFailures.poll || watchFailures.vibrate || watchFailures.toast}}"
+    >
+      本次登录期间，本机待办刷新失败 {{watchFailures.poll || 0}} 次，振动失败
+      {{watchFailures.vibrate || 0}} 次，弹窗失败 {{watchFailures.toast || 0}} 次。请留意待接订单。
+    </view>
+    <view wx:if="{{settingsChanged && !conflict}}" class="notice">
+      其他设备已更新设置，请点刷新核对。
+    </view>
+    <view wx:if="{{count && tab !== 'orders'}}" class="notice">
+      还有 {{count}} 笔待接订单
+      <button class="primary" data-tab="orders" bindtap="tab">查看待接订单</button>
+    </view>
+    <view class="admin-tabs">
+      <button class="{{tab === 'orders' ? 'selected' : ''}}" data-tab="orders" bindtap="tab">
+        订单
+      </button>
+      <button class="{{tab === 'products' ? 'selected' : ''}}" data-tab="products" bindtap="tab">
+        商品
+      </button>
+      <button class="{{tab === 'settings' ? 'selected' : ''}}" data-tab="settings" bindtap="tab">
+        设置
+      </button>
+      <button class="{{tab === 'refunds' ? 'selected' : ''}}" data-tab="refunds" bindtap="tab">
+        收款账本
+      </button>
+    </view>
+    <block wx:if="{{tab === 'orders'}}">
+      <view class="muted">
+        前台每 5 秒检查待办，剩 1 分钟和 20 秒时再次提醒。锁屏或切到后台请安排另一台设备值守。
+      </view>
+      <view wx:if="{{!orders.length}}" class="empty">暂无待办，已结束的订单可在收款账本查看</view>
+      <view class="panel {{item.urgent ? 'urgent-card' : ''}}" wx:for="{{orders}}" wx:key="id">
+        <view class="row">
+          <text class="tag">{{item.statusLabel}}</text>
+          <text class="price">¥{{item.amount}}</text>
+        </view>
+        <view wx:if="{{item.deadlineLabel}}" class="section">剩余 {{item.deadlineLabel}}</view>
+        <view>{{item.deliveryLabel}}</view>
+        <view class="muted">订单尾号 {{item.shortId}}</view>
+        <view wx:if="{{item.uncollected}}" class="notice">已送达，待登记线下收款</view>
+        <view wx:if="{{item.afterSale}}" class="notice">有待处理售后</view>
+        <view wx:if="{{item.prepare}}" class="notice">预约单已到准备时间</view>
+        <view wx:if="{{item.overdue}}" class="notice">超过预计送达时间，请联系顾客</view>
+        <view wx:if="{{item.cancelRequested}}" class="notice">顾客申请取消</view>
+        <button class="secondary" data-id="{{item.id}}" bindtap="open">处理订单</button>
+      </view>
+    </block>
+    <block wx:if="{{tab === 'settings'}}">
+      <view class="panel">
+        <view class="section">营业配置</view>
+        <view wx:for="{{fields}}" wx:key="key">
+          <text class="label">{{item.label}}</text>
+          <input
+            value="{{item.value}}"
+            type="{{item.numeric ? 'number' : 'text'}}"
+            data-key="{{item.key}}"
+            bindinput="field"
+            aria-label="{{item.label}}"
+          />
+        </view>
+        <text class="label">可配送楼栋（每行一个）</text>
+        <textarea
+          value="{{buildingsText}}"
+          bindinput="buildings"
+          auto-height
+          aria-label="可配送楼栋"
+        />
+        <view class="row label">
+          <text>开启接单</text>
+          <switch checked="{{settings.enabled}}" bindchange="enabled" color="#215b3d" />
+        </view>
+        <view class="row label">
+          <text>无人值守时暂停新单</text>
+          <switch checked="{{settings.requireDuty}}" bindchange="requireDuty" color="#215b3d" />
+        </view>
+        <view class="muted">
+          所有店主端连续 30
+          秒未确认待办，暂停即时和预约新单。任一端恢复值守后按原设置接单，已下订单继续处理。
+        </view>
+        <radio-group bindchange="pause">
+          <label class="label">
+            <radio value="none" checked="{{settings.pause === 'none'}}" />
+            正常接单
+          </label>
+          <label class="label">
+            <radio value="immediate" checked="{{settings.pause === 'immediate'}}" />
+            暂停即时，保留预约
+          </label>
+          <label class="label">
+            <radio value="all" checked="{{settings.pause === 'all'}}" />
+            暂停全部接单
+          </label>
+        </radio-group>
+      </view>
+      <view class="panel">
+        <view class="section">预约时段</view>
+        <view class="row label">
+          <text>仅在营业时间接受新预约</text>
+          <switch
+            checked="{{settings.bookingWithinHours}}"
+            bindchange="bookingWithinHours"
+            color="#215b3d"
+          />
+        </view>
+        <view class="muted">
+          预约下单后也需 3 分钟内接单。闭店后无人值守时建议开启，已有预约不受影响。
+        </view>
+        <view wx:for="{{settings.slots}}" wx:key="start" class="row">
+          <text>{{item.start}}—{{item.end}} · {{item.capacity}}单</text>
+          <button class="secondary" data-index="{{index}}" bindtap="removeSlot">移除</button>
+        </view>
+        <text class="label">开始时间</text>
+        <input
+          value="{{slotStart}}"
+          data-key="slotStart"
+          bindinput="slotField"
+          aria-label="预约开始时间"
+        />
+        <text class="label">结束时间</text>
+        <input
+          value="{{slotEnd}}"
+          data-key="slotEnd"
+          bindinput="slotField"
+          aria-label="预约结束时间"
+        />
+        <text class="label">该时段容量</text>
+        <input
+          type="number"
+          value="{{slotCapacity}}"
+          data-key="slotCapacity"
+          bindinput="slotField"
+          aria-label="时段容量"
+        />
+        <button class="secondary" bindtap="addSlot">添加时段</button>
+        <view class="muted">修改后点击下方保存才生效；已有订单保留原来的承诺。</view>
+      </view>
+      <button
+        class="primary"
+        bindtap="saveSettings"
+        loading="{{busy}}"
+        disabled="{{busy || conflict || loading}}"
+      >
+        保存全部配置
+      </button>
+    </block>
+    <block wx:if="{{tab === 'products'}}">
+      <view class="panel">
+        <view class="row">
+          <text class="section">{{product.id ? '编辑商品' : '新增商品'}}</text>
+          <button class="secondary" bindtap="newProduct">清空</button>
+        </view>
+        <text class="label">名称</text>
+        <input
+          value="{{product.name}}"
+          data-key="name"
+          bindinput="productField"
+          aria-label="商品名称"
+        />
+        <text class="label">规格</text>
+        <input
+          value="{{product.spec}}"
+          data-key="spec"
+          bindinput="productField"
+          aria-label="商品规格"
+        />
+        <text class="label">分类</text>
+        <input
+          value="{{product.category}}"
+          data-key="category"
+          bindinput="productField"
+          aria-label="分类"
+        />
+        <text class="label">售价（元）</text>
+        <input
+          type="digit"
+          value="{{product.price}}"
+          data-key="price"
+          bindinput="productField"
+          aria-label="售价元"
+        />
+        <text class="label">当前可售库存（不含已占用）</text>
+        <input
+          type="number"
+          value="{{product.stock}}"
+          data-key="stock"
+          bindinput="productField"
+          aria-label="可售库存"
+        />
+        <text class="label">图片地址（选填，HTTPS）</text>
+        <input
+          value="{{product.image}}"
+          data-key="image"
+          bindinput="productField"
+          aria-label="商品图片地址"
+        />
+        <view class="row label">
+          <text>上架</text>
+          <switch checked="{{product.active}}" bindchange="productActive" color="#215b3d" />
+        </view>
+        <button class="primary" bindtap="saveProduct" disabled="{{busy}}" loading="{{busy}}">
+          保存商品
+        </button>
+      </view>
+      <view wx:if="{{!products.length}}" class="empty">商品资料后补，可在上方录入</view>
+      <view class="panel row" wx:for="{{products}}" wx:key="id">
+        <view>
+          <view>{{item.name}} · {{item.spec}}</view>
+          <view class="muted">
+            ¥{{item.priceLabel}} · 可售{{item.stock}}件 · {{item.active ? '已上架' : '已下架'}}
+          </view>
+        </view>
+        <button class="secondary" data-id="{{item.id}}" bindtap="edit">编辑</button>
+      </view>
+    </block>
+    <block wx:if="{{tab === 'refunds'}}">
+      <view class="notice">仅登记线下已发生的收退款，不会扣款或转账。</view>
+      <view class="section">收款记录与待收款</view>
+      <view wx:if="{{ledgerError}}" class="notice">
+        {{ledgerError}}
+        <button bindtap="loadLedger">重试</button>
+      </view>
+      <view class="panel" wx:for="{{ledger}}" wx:key="id">
+        <view>{{item.collectionLabel}}</view>
+        <view wx:if="{{item.legacy}}">历史金额 ¥{{item.amount}}</view>
+        <block wx:else>
+          <view>待收 ¥{{item.dueDisplay}} · 净收 ¥{{item.netDisplay}}</view>
+          <view class="muted">
+            原单 ¥{{item.originalDisplay}} · 实收 ¥{{item.collectedDisplay}} · 已退
+            ¥{{item.refundedDisplay}}
+          </view>
+        </block>
+        <view>{{item.address.building}} {{item.address.room}}</view>
+        <button class="secondary" data-id="{{item.id}}" bindtap="open">
+          {{item.status === 'delivered' && item.collectionStatus !== 'collected' && !item.legacy ?
+          '查看并登记收款' : '查看详情'}}
+        </button>
+      </view>
+      <view class="section">已加载订单的退款记录</view>
+      <view wx:if="{{!refunds.length}}" class="empty">暂无退款记录</view>
+      <view class="panel" wx:for="{{refunds}}" wx:key="id">
+        <view>
+          ¥{{item.amountLabel}} · {{item.mode === 'offline' ? '已登记线下退还' : '旧版演示记录'}}
+        </view>
+        <view>{{item.reason}}</view>
+        <view class="muted">订单 {{item.orderId}}</view>
+      </view>
+      <button
+        wx:if="{{ledgerNext}}"
+        loading="{{ledgerLoading}}"
+        disabled="{{ledgerLoading}}"
+        bindtap="moreLedger"
+        class="secondary"
+      >
+        加载更早记录
+      </button>
+      <view wx:elif="{{ledgerLoading}}" class="muted">正在加载账本…</view>
+    </block>
+    <button class="secondary" bindtap="logout">退出店主管理</button>
+  </block>
+</view>
