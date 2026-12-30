@@ -259,6 +259,49 @@ test('购物车核对请求也丢失时继续锁住原标识，不能直接生�
   assert.equal(store.catalog().products[0].stock, 48);
 });
 
+test('核对先于下单到达，顾客重新下单后迟到的原请求不能再扣库存', async (t) => {
+  const { cart, store, requests } = await setup(t);
+  const send = wx.request;
+  let delayed;
+  // 手机先收到超时。保留首个请求，等顾客完成核对与第二次提交后再送到真实 HTTP 服务。
+  wx.request = (options) => {
+    if (!delayed && options.method === 'POST' && new URL(options.url).pathname === '/api/orders') {
+      delayed = options;
+      return options.fail({ errMsg: 'timeout' });
+    }
+    return send(options);
+  };
+  await cart.submit();
+  assert.equal(basket.pending().key, delayed.data.key);
+  assert.equal(store.list(owner).length, 0);
+  await cart.load();
+  assert.equal(requests.filter((r) => r.path === '/api/orders/resolve').length, 1);
+  assert.equal(basket.pending(), null);
+  assert.equal(basket.cart().p, 2);
+  assert.equal(store.catalog().products[0].stock, 50);
+
+  await cart.submit();
+  const [placed] = store.list(owner);
+  assert.notEqual(placed.key, delayed.data.key);
+  let late;
+  await send({ ...delayed, success: (result) => (late = result), fail: assert.fail });
+  assert.deepEqual(
+    {
+      status: late.statusCode,
+      code: late.data.code,
+      orders: store.list(owner).length,
+      stock: store.catalog().products[0].stock,
+      occupied: store.catalog().immediateLoad,
+    },
+    { status: 409, code: 'CLOSED', orders: 1, stock: 48, occupied: 1 }
+  );
+  assert.deepEqual(
+    store.list(owner).map((order) => order.id),
+    [placed.id]
+  );
+  assert.deepEqual(basket.cart(), {});
+});
+
 test('请求显示成功但响应内容残缺时，购物车只在核对到正确订单后清空', async (t) => {
   const { cart, store, malformed } = await setup(t);
   malformed('/api/orders');

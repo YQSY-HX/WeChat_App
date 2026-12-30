@@ -12,6 +12,7 @@
     "start:staging": "node server/index.js --staging",
     "probe:staging": "node scripts/staging.js probe",
     "test": "node --test tests/*.test.js",
+    "demo:checkout": "node --test --test-reporter=spec --test-name-pattern=\"订单成功回包丢失|购物车核对请求也丢失|核对先于下单到达\" tests/pages.test.js",
     "check": "node scripts/check.js",
     "check:tls": "pwsh -NoProfile -File scripts/check-tls.ps1",
     "check:wechat": "node scripts/compile-wechat.js",
